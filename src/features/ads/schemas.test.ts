@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adFilterSchema, parseAdFilter } from "./schemas";
+import { adFilterSchema, hasActiveFilter, parseAdFilter } from "./schemas";
 
 describe("adFilterSchema", () => {
   it("applies defaults for an empty filter", () => {
@@ -66,5 +66,23 @@ describe("parseAdFilter", () => {
       sort: "score",
       limit: 12,
     });
+  });
+});
+
+describe("hasActiveFilter", () => {
+  it("is false for the default filter", () => {
+    expect(hasActiveFilter(parseAdFilter({}))).toBe(false);
+  });
+
+  it("ignores pagination params", () => {
+    expect(hasActiveFilter(parseAdFilter({ cursor: "24", limit: "12" }))).toBe(false);
+  });
+
+  it.each([
+    ["a facet", { niches: "cleaning" }],
+    ["a search", { search: "hopper" }],
+    ["a non-default sort", { sort: "score" }],
+  ])("is true for %s", (_, searchParams) => {
+    expect(hasActiveFilter(parseAdFilter(searchParams))).toBe(true);
   });
 });

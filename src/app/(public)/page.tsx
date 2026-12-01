@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
+import { Suspense } from "react";
 import { AdCard } from "@/features/ads/components/ad-card";
 import { AdGrid } from "@/features/ads/components/ad-grid";
+import { FilterBar } from "@/features/ads/components/browse/filter-bar";
+import { ResultsGrid } from "@/features/ads/components/browse/results-grid";
+import { ResultsSkeleton } from "@/features/ads/components/browse/results-skeleton";
 import { getFeaturedAds } from "@/features/ads/queries/get-featured-ads";
+import { getFilterTags } from "@/features/ads/queries/get-filter-tags";
 import { getLatestAds } from "@/features/ads/queries/get-latest-ads";
+import { hasActiveFilter, parseAdFilter } from "@/features/ads/schemas";
 import { LogoMarquee } from "@/features/logo-banner/components/logo-marquee";
 import { getBannerLogos } from "@/features/logo-banner/queries/get-banner-logos";
 import { Container } from "@/shared/components/layout/container";
@@ -19,14 +24,17 @@ export const metadata: Metadata = {
     "A deep dive into the strategy behind high-converting ad creative. Browse a curated library of the best-performing video ads, rated on audience grab, watchability, and clarity.",
 };
 
-export default async function Home() {
-  // Without a request-time API this page would prerender at build, which needs the
-  // database and its current schema while migrations run in a separate CI job.
-  await connection();
-  const [featuredAds, latestAds, bannerLogos] = await Promise.all([
-    getFeaturedAds(),
-    getLatestAds(),
+// Reading searchParams makes this page render per request. It must never prerender
+// at build: that needs the database and its current schema while migrations run in
+// a separate CI job.
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const filter = parseAdFilter(await searchParams);
+  const isFiltering = hasActiveFilter(filter);
+  const [filterTags, bannerLogos, featuredAds, latestAds] = await Promise.all([
+    getFilterTags(),
     getBannerLogos(),
+    getFeaturedAds(),
+    isFiltering ? [] : getLatestAds(),
   ]);
 
   return (
@@ -58,20 +66,31 @@ export default async function Home() {
         </Container>
       )}
 
-      {latestAds.length > 0 && (
+      {(isFiltering || latestAds.length > 0) && (
         <Container className="mt-24 flex flex-col gap-5">
           <SectionHeader title="Latest">
-            <Button asChild variant="subtle" size="sm">
-              <Link href="/ads" prefetch>
-                See all
-              </Link>
-            </Button>
+            <div className="flex min-w-72 flex-1 items-center gap-2">
+              <div className="flex-1">
+                <FilterBar {...filterTags} />
+              </div>
+              <Button asChild variant="subtle" size="sm">
+                <Link href="/ads" prefetch>
+                  See all
+                </Link>
+              </Button>
+            </div>
           </SectionHeader>
-          <AdGrid>
-            {latestAds.map((ad) => (
-              <AdCard key={ad.id} ad={ad} />
-            ))}
-          </AdGrid>
+          {isFiltering ? (
+            <Suspense key={JSON.stringify(filter)} fallback={<ResultsSkeleton />}>
+              <ResultsGrid filter={filter} />
+            </Suspense>
+          ) : (
+            <AdGrid>
+              {latestAds.map((ad) => (
+                <AdCard key={ad.id} ad={ad} />
+              ))}
+            </AdGrid>
+          )}
         </Container>
       )}
     </>
