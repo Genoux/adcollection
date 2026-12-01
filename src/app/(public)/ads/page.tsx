@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { FilterBar } from "@/features/ads/components/browse/filter-bar";
 import { ResultsGrid } from "@/features/ads/components/browse/results-grid";
 import { ResultsSkeleton } from "@/features/ads/components/browse/results-skeleton";
+import { getFilterTags } from "@/features/ads/queries/get-filter-tags";
 import { parseAdFilter } from "@/features/ads/schemas";
-import { getTags } from "@/features/taxonomy/queries/get-tags";
 import { Container } from "@/shared/components/layout/container";
 
 export const metadata: Metadata = {
@@ -15,17 +15,7 @@ export const metadata: Metadata = {
 
 export default async function AdsPage({ searchParams }: PageProps<"/ads">) {
   const filter = parseAdFilter(await searchParams);
-
-  const [contentTypes, industries, niches, angles, platforms, objectives, markets] =
-    await Promise.all([
-      getTags("content-types"),
-      getTags("industries"),
-      getTags("niches"),
-      getTags("angles"),
-      getTags("platforms"),
-      getTags("objectives"),
-      getTags("markets"),
-    ]);
+  const filterTags = await getFilterTags();
 
   return (
     <Container className="flex flex-1 flex-col gap-4 py-12">
@@ -34,15 +24,7 @@ export default async function AdsPage({ searchParams }: PageProps<"/ads">) {
         <p className="text-subtle">Curated library of the best-performing video ads</p>
       </div>
       <div>
-        <FilterBar
-          contentTypes={contentTypes}
-          industries={industries}
-          niches={niches}
-          angles={angles}
-          platforms={platforms}
-          objectives={objectives}
-          markets={markets}
-        />
+        <FilterBar {...filterTags} />
       </div>
       <Suspense key={JSON.stringify(filter)} fallback={<ResultsSkeleton />}>
         <ResultsGrid filter={filter} />

@@ -7,7 +7,7 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, children }: SectionHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <h2 className="text-section-title text-heading">{title}</h2>
       {children}
     </div>
