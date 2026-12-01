@@ -13,6 +13,17 @@ SLEEP_SECONDS="${VERCEL_RESOLVE_SLEEP_SECONDS:-15}"
 
 export COMMIT_SHA
 
+# With auto-assign off, every main build has target "production" whether or not it
+# was promoted, so only the project's production target says what is actually live.
+if ! CURRENT_PRODUCTION_HOST="$(curl -fsS \
+  -H "Authorization: Bearer $VERCEL_TOKEN" \
+  "https://api.vercel.com/v9/projects/$PROJECT?slug=$SCOPE" |
+  jq -r '.targets.production.url // ""')"; then
+  echo "Could not read the current production deployment of \"$PROJECT\" in scope \"$SCOPE\"." >&2
+  exit 1
+fi
+export CURRENT_PRODUCTION_HOST
+
 resolve_match() {
   local deployments_file="$1"
   node - "$deployments_file" <<'NODE'
@@ -48,7 +59,7 @@ const url = mainMatch.url.startsWith("http")
 process.stdout.write(
   JSON.stringify({
     url,
-    skipPromote: mainMatch.target === "production",
+    skipPromote: new URL(url).host === process.env.CURRENT_PRODUCTION_HOST,
     ref: mainMatch.meta?.githubCommitRef ?? "",
     target: mainMatch.target ?? "",
   }),
